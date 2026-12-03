@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Disconnected</string>
+    <string name="accessibility_label">Disconnected app guard</string>
+    <string name="accessibility_description">Disconnected uses this service only to detect which app is opened, so it can close entertainment apps outside your unlock sessions. It does not read screen content, typing or personal data, and nothing leaves your phone.</string>
+    <string name="fallback_channel">Protection</string>
+    <string name="fallback_notification">Protecting your focus</string>
+</resources>
