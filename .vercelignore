@@ -1,0 +1,7 @@
+# Only the static web demo in /public is deployed; the Android project is not needed by Vercel.
+app/
+gradle/
+*.gradle.kts
+gradle.properties
+.gradle/
+build/

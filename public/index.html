@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disconnected — interactive prototype</title>
+<meta name="description" content="Interactive web simulation of the Disconnected Android launcher proof of concept.">
+<style>
+  :root { --muted:#8c8c8c; --faint:#3a3a3a; --hair:#222; --page:#f3f2ee; --ink:#151515; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--page); color:var(--ink); }
+  header { max-width:1100px; margin:0 auto; padding:32px 24px 8px; }
+  header h1 { margin:0; font-size:28px; font-weight:600; letter-spacing:-.01em; }
+  header p { margin:6px 0 0; color:#555; max-width:720px; line-height:1.5; }
+  main { max-width:1100px; margin:0 auto; padding:24px; display:flex; gap:40px; align-items:flex-start; flex-wrap:wrap; }
+
+  /* ---------- phone ---------- */
+  .phone { width:360px; height:760px; flex:none; background:#000; border:10px solid #111; border-radius:46px; position:relative; overflow:hidden; box-shadow:0 30px 60px -20px rgba(0,0,0,.45); color:#fff; display:flex; flex-direction:column; }
+  .statusbar { height:30px; display:flex; justify-content:space-between; align-items:center; padding:0 22px; font-size:12px; color:#ddd; flex:none; }
+  #screen { flex:1; position:relative; overflow:hidden; }
+  .navbar { height:46px; flex:none; display:flex; justify-content:space-around; align-items:center; border-top:1px solid #111; }
+  .navbar button { background:none; border:0; color:#bbb; font-size:18px; width:70px; height:40px; cursor:pointer; border-radius:20px; }
+  .navbar button:hover { background:#151515; }
+
+  .pad { padding:0 26px; }
+  .muted { color:var(--muted); }
+  .scroll { overflow-y:auto; scrollbar-width:none; }
+  .scroll::-webkit-scrollbar { display:none; }
+  button.link { background:none; border:0; color:var(--muted); font:inherit; cursor:pointer; padding:0; }
+  button.link:hover { color:#fff; }
+  .btn { display:block; width:100%; border-radius:28px; padding:13px 20px; font:inherit; font-size:15px; cursor:pointer; border:1px solid #fff; background:#fff; color:#000; }
+  .btn.quiet { background:transparent; color:#fff; border-color:var(--faint); }
+  .btn:disabled { background:var(--hair); border-color:var(--hair); color:#555; cursor:default; }
+
+  .pages { display:flex; width:200%; height:100%; transition:transform .35s ease; }
+  .page { width:50%; height:100%; display:flex; flex-direction:column; }
+  .clock { font-size:62px; font-weight:200; margin-top:34px; letter-spacing:-.02em; }
+  .applist { flex:1; margin-top:22px; }
+  .approw { display:block; width:100%; text-align:left; background:none; border:0; color:#fff; font:inherit; font-size:21px; padding:9px 0; cursor:pointer; }
+  .approw small { display:block; font-size:11px; color:var(--muted); margin-top:2px; }
+  .approw.dim { color:#6b6b6b; }
+  .approw:hover { color:#ccc; }
+  .bottomrow { display:flex; justify-content:space-between; padding:16px 0 26px; font-size:14px; }
+  .dots { position:absolute; bottom:8px; left:0; right:0; display:flex; justify-content:center; gap:8px; }
+  .dots i { width:6px; height:6px; border-radius:50%; background:var(--faint); }
+  .dots i.on { background:#fff; }
+  .countdown { font-size:46px; font-weight:200; }
+  .notice { font-size:12px; color:var(--muted); margin-top:12px; cursor:pointer; }
+
+  .fullcol { height:100%; display:flex; flex-direction:column; justify-content:center; padding:0 30px; }
+  .appview { height:100%; display:flex; flex-direction:column; }
+  .appview .feed { flex:1; padding:18px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
+  .appview .card { border-radius:14px; height:150px; opacity:.85; flex:none; }
+  .apphead { padding:14px 18px; font-weight:600; font-size:18px; display:flex; justify-content:space-between; align-items:center; }
+  .badge { font-size:11px; font-weight:400; padding:3px 8px; border-radius:10px; border:1px solid #444; color:#ccc; }
+
+  .sect { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:26px 0 8px; }
+  .row { display:flex; align-items:center; gap:10px; padding:7px 0; }
+  .row .grow { flex:1; min-width:0; }
+  .row .t { font-size:15px; }
+  .row .s { font-size:11px; color:var(--muted); }
+  .switch { width:40px; height:22px; border-radius:11px; border:1px solid #555; background:#000; position:relative; cursor:pointer; flex:none; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#777; transition:left .15s; }
+  .switch.on { background:#fff; border-color:#fff; }
+  .switch.on::after { left:21px; background:#000; }
+  .switch.off-disabled { opacity:.3; cursor:default; }
+  .stepper { width:36px; height:36px; border-radius:50%; border:1px solid #fff; background:none; color:#fff; font-size:18px; cursor:pointer; }
+  .stepper:disabled { border-color:var(--faint); color:var(--faint); cursor:default; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--faint); border-radius:16px; padding:6px 11px; font-size:13px; color:var(--muted); background:none; cursor:pointer; }
+  .chip.on { border-color:#fff; color:#fff; }
+  .log { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:10.5px; color:var(--muted); padding:3px 0; line-height:1.4; }
+  .log.block { color:#fff; }
+
+  .overlay { position:absolute; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; padding:24px; z-index:5; }
+  .dialog { background:#161616; border-radius:22px; padding:22px; width:100%; }
+  .dialog h3 { margin:0 0 10px; font-weight:500; font-size:19px; }
+  .dialog p { margin:0 0 18px; color:#bbb; font-size:14px; line-height:1.5; }
+  .dialog .actions { display:flex; justify-content:flex-end; gap:18px; }
+  .dialog .actions button { background:none; border:0; color:#fff; font:inherit; font-size:14px; cursor:pointer; }
+  .dialog .actions button.muted { color:var(--muted); }
+  .toast { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); background:#2a2a2a; color:#fff; padding:9px 16px; border-radius:18px; font-size:13px; z-index:6; white-space:nowrap; }
+  .notif { position:absolute; top:6px; left:10px; right:10px; background:#1d1d1d; border-radius:16px; padding:12px 14px; z-index:6; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.6); animation:drop .25s ease; }
+  .notif b { font-size:13px; } .notif div { font-size:13px; color:#bbb; margin-top:2px; }
+  @keyframes drop { from { transform:translateY(-30px); opacity:0; } }
+
+  /* ---------- control panel ---------- */
+  aside { flex:1; min-width:300px; display:flex; flex-direction:column; gap:16px; }
+  .card2 { background:#fff; border-radius:16px; padding:18px 20px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .card2 h2 { margin:0 0 10px; font-size:15px; font-weight:600; }
+  .card2 p, .card2 li { font-size:14px; line-height:1.55; color:#444; }
+  .card2 ul { margin:6px 0 0; padding-left:18px; }
+  .ctl { display:flex; flex-wrap:wrap; gap:8px; }
+  .ctl button { border:1px solid #d6d4cc; background:#faf9f6; border-radius:10px; padding:8px 12px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
+  .ctl button:hover { background:#efede7; }
+  .ctl button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .ctl button:disabled { opacity:.4; cursor:default; }
+  .kv { font-size:13px; color:#555; margin-top:10px; }
+  footer { max-width:1100px; margin:0 auto; padding:8px 24px 40px; font-size:12px; color:#777; }
+  @media (max-width:820px) { main { justify-content:center; } .phone { transform-origin:top center; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Disconnected — interactive prototype</h1>
+  <p>A minimalist Android launcher that makes the phone functional by default: essential apps are always available, entertainment apps open only with a limited number of fixed-length daily unlocks. This page simulates the Android proof of concept in the browser, using the same rules.</p>
+</header>
+
+<main>
+  <div class="phone" aria-label="Simulated phone">
+    <div class="statusbar"><span id="sbTime"></span><span>▴ ◔ ▮</span></div>
+    <div id="screen"></div>
+    <div class="navbar">
+      <button data-nav="back" title="Back">◁</button>
+      <button data-nav="home" title="Home">○</button>
+      <button data-nav="recents" title="Recent apps">▢</button>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card2">
+      <h2>Try it</h2>
+      <ul>
+        <li>Tap an app on the first screen: essential apps open instantly.</li>
+        <li>Swipe or tap <b>Entertainment →</b>, then open Instagram: it asks for an unlock.</li>
+        <li>Try the bypasses below. The app guard blocks them all.</li>
+        <li>Speed time up and watch the session expire while you are inside an app.</li>
+      </ul>
+    </div>
+
+    <div class="card2">
+      <h2>Simulation controls</h2>
+      <div class="kv">Time speed</div>
+      <div class="ctl" id="speedCtl" style="margin-top:6px">
+        <button data-speed="1">1×</button><button data-speed="30">30×</button><button data-speed="120">120×</button>
+      </div>
+      <div class="kv">Bypass attempts (outside the launcher)</div>
+      <div class="ctl" style="margin-top:6px">
+        <button data-ctl="notif:com.instagram.android">Instagram notification</button>
+        <button data-ctl="notif:com.google.android.youtube">YouTube link from a chat</button>
+        <button data-ctl="recents">Open recent apps</button>
+      </div>
+      <div class="kv">Automatic app detection: install an app</div>
+      <div class="ctl" id="installCtl" style="margin-top:6px"></div>
+      <div class="kv">Calendar</div>
+      <div class="ctl" style="margin-top:6px">
+        <button data-ctl="midnight">Skip to midnight</button>
+        <button data-ctl="reset">Reset demo</button>
+      </div>
+    </div>
+
+    <div class="card2">
+      <h2>Rules implemented</h2>
+      <ul>
+        <li><b>Classification order:</b> your restrictions → core phone roles → bundled app database → developer-declared category → your whitelist → unclassified (restricted).</li>
+        <li>Only <b>unclassified</b> apps can be whitelisted. Instagram can't.</li>
+        <li>An unlock opens <b>all</b> entertainment apps for a fixed time. Ending early does not refund it.</li>
+        <li><b>Stricter</b> budgets apply now. <b>Looser</b> budgets apply from tomorrow.</li>
+        <li>When a session expires, you are removed from the app you are in, with a warning one minute before.</li>
+      </ul>
+    </div>
+
+    <div class="card2">
+      <h2>What the real Android build adds</h2>
+      <p>Detection through an Accessibility service (window changes only, never screen content), with a Usage Access fallback; Home-screen role; live install detection through <code>LauncherApps</code>; no internet permission at all. Feasibility and Google Play policy analysis are in the project docs.</p>
+    </div>
+  </aside>
+</main>
+<footer>Simulation for demonstration purposes. App names are used only as examples of how real apps would be classified.</footer>
+
+<script>
+(() => {
+  // ------------------------------------------------------------------ data
+  const MIN = 60000;
+  const CATALOG = {
+    "com.instagram.android":"ENT","com.zhiliaoapp.musically":"ENT","com.google.android.youtube":"ENT",
+    "com.netflix.mediaclient":"ENT","com.reddit.frontpage":"ENT","com.king.*":"ENT","com.supercell.*":"ENT",
+    "com.whatsapp":"ESS","com.google.android.gm":"ESS","com.google.android.apps.maps":"ESS","com.android.chrome":"ESS",
+  };
+  const SOURCES = {
+    USER_RESTRICTED:"Restricted by you", SYSTEM_ROLE:"Core phone function", CATALOG:"Disconnected app database",
+    METADATA:"App category declared by developer", USER_WHITELIST:"Your whitelist", NONE:"Not classified",
+  };
+  const CAT_LABEL = { ESS:"Essential", ENT:"Entertainment", UNC:"Unclassified" };
+  const META_VERDICT = { GAME:"ENT", VIDEO:"ENT", SOCIAL:"ENT", AUDIO:"ENT", NEWS:"ENT", MAPS:"ESS", PRODUCTIVITY:"ESS" };
+
+  const A = (label, pkg, meta = "UNDEFINED", role = false, color = "#444") => ({ label, pkg, meta, role, color });
+  const INITIAL_APPS = [
+    A("Phone","com.android.dialer","UNDEFINED",true,"#2e7d32"), A("Messages","com.android.messaging","UNDEFINED",true,"#1565c0"),
+    A("Camera","com.android.camera","UNDEFINED",true,"#555"), A("Calendar","com.android.calendar","UNDEFINED",true,"#1e88e5"),
+    A("Clock","com.android.deskclock","UNDEFINED",true,"#444"), A("Settings","com.android.settings","UNDEFINED",true,"#444"),
+    A("Maps","com.google.android.apps.maps","MAPS",false,"#43a047"), A("WhatsApp","com.whatsapp","SOCIAL",false,"#25d366"),
+    A("Gmail","com.google.android.gm","PRODUCTIVITY",false,"#d93025"), A("Chrome","com.android.chrome","UNDEFINED",false,"#fbbc04"),
+    A("Instagram","com.instagram.android","SOCIAL",false,"#c13584"), A("TikTok","com.zhiliaoapp.musically","VIDEO",false,"#ee1d52"),
+    A("YouTube","com.google.android.youtube","VIDEO",false,"#ff0000"), A("Netflix","com.netflix.mediaclient","VIDEO",false,"#e50914"),
+    A("Reddit","com.reddit.frontpage","SOCIAL",false,"#ff4500"), A("Candy Crush","com.king.candycrushsaga","GAME",false,"#9c27b0"),
+    A("Pixel Puzzles","org.example.pixelpuzzles","GAME",false,"#7e57c2"),
+    A("MyBank","nl.mybank.app","UNDEFINED",false,"#00796b"), A("ParkEasy","com.parkeasy.app","UNDEFINED",false,"#5d4037"),
+  ];
+  const INSTALLABLE = [
+    A("Clash Royale","com.supercell.clashroyale","UNDEFINED",false,"#1e88e5"),
+    A("Daily News","com.dailynews.reader","NEWS",false,"#607d8b"),
+    A("TrainTimes","com.traintimes.app","UNDEFINED",false,"#3949ab"),
+  ];
+
+  // ------------------------------------------------------------------ classification (mirrors AppClassifier.kt)
+  function catalogLookup(pkg) {
+    if (CATALOG[pkg]) return CATALOG[pkg];
+    let best = null;
+    for (const k in CATALOG) if (k.endsWith(".*")) {
+      const p = k.slice(0, -1);
+      if (pkg.startsWith(p) && (!best || p.length > best[0].length)) best = [p, CATALOG[k]];
+    }
+    return best ? best[1] : null;
+  }
+  function classify(app, wl = new Set(), rs = new Set()) {
+    if (rs.has(app.pkg)) return { cat:"ENT", src:"USER_RESTRICTED" };
+    if (app.role) return { cat:"ESS", src:"SYSTEM_ROLE" };
+    const c = catalogLookup(app.pkg); if (c) return { cat:c, src:"CATALOG" };
+    const m = META_VERDICT[app.meta]; if (m) return { cat:m, src:"METADATA" };
+    if (wl.has(app.pkg)) return { cat:"ESS", src:"USER_WHITELIST" };
+    return { cat:"UNC", src:"NONE" };
+  }
+  const effective = app => classify(app, S.wl, S.rs);
+  const base = app => classify(app);
+  const describe = c => `${CAT_LABEL[c.cat]} · ${SOURCES[c.src]}`;
+
+  // ------------------------------------------------------------------ simulated clock
+  let simBase = Date.now(), realBase = performance.now(), speed = 1;
+  const now = () => simBase + (performance.now() - realBase) * speed;
+  function setSpeed(s) { simBase = now(); realBase = performance.now(); speed = s; }
+  function jumpToMidnight() { const d = new Date(now()); d.setHours(24, 0, 2, 0); simBase = d.getTime(); realBase = performance.now(); }
+  const today = () => { const d = new Date(now()); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+
+  // ------------------------------------------------------------------ state
+  let S;
+  function freshState() {
+    return {
+      apps: INITIAL_APPS.slice(), installable: INSTALLABLE.slice(), wl: new Set(), rs: new Set(),
+      unlock: { day: today(), used: 0, config: { n:3, m:5 }, pending: null, start: null, end: null },
+      view: "home", page: 0, current: null, blocked: null, recents: [], dialog: null, notif: null,
+      toast: null, log: [], detected: null, draft: null, budgetMsg: null, warned: false,
+    };
+  }
+
+  // ------------------------------------------------------------------ unlock engine (mirrors UnlockManager.kt)
+  function refresh() {
+    const u = S.unlock, t = today();
+    if (u.day !== t) { u.day = t; u.used = 0; if (u.pending) { u.config = u.pending; u.pending = null; } }
+    if (u.end !== null && now() >= u.end) { u.start = u.end = null; }
+    return u;
+  }
+  const remaining = () => Math.max(0, S.unlock.config.n - S.unlock.used);
+  const sessionActive = () => refresh().end !== null;
+  function startSession() {
+    const u = refresh();
+    if (u.end !== null) return "ALREADY_ACTIVE";
+    if (remaining() <= 0) return "NO_UNLOCKS_LEFT";
+    u.used++; u.start = now(); u.end = u.start + u.config.m * MIN; S.warned = false;
+    return "STARTED";
+  }
+  function endSession() { const u = refresh(); u.start = u.end = null; }
+  function updateConfig(c) {
+    const u = refresh(), target = u.pending || u.config;
+    if (c.n === target.n && c.m === target.m) return "UNCHANGED";
+    const looser = c.n > u.config.n || c.m > u.config.m;
+    if (!looser) { u.config = { ...c }; u.pending = null; return "NOW"; }
+    u.pending = { ...c }; return "TOMORROW";
+  }
+
+  // ------------------------------------------------------------------ enforcement (mirrors EnforcementEngine.kt)
+  function decide(app) {
+    if (effective(app).cat === "ESS") return "ALLOW_ESSENTIAL";
+    return sessionActive() ? "ALLOW_SESSION" : "BLOCK";
+  }
+  const VERDICT_LABEL = { ALLOW_ESSENTIAL:"allowed · essential", ALLOW_SESSION:"allowed · unlock session", BLOCK:"blocked" };
+  function log(app, verdict, strategy, note) {
+    const t = new Date(now()).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+    S.log.unshift({ t, label: app.label, verdict, strategy, note });
+    S.log = S.log.slice(0, 40);
+  }
+  function openApp(app, via) {
+    const v = decide(app);
+    if (via === "launcher") {
+      log(app, v, "launcher");
+      if (v === "BLOCK") { S.dialog = { app }; return render(); }
+    } else {
+      log(app, v, "accessibility", `opened from ${via}`);
+      if (v === "BLOCK") { S.view = "block"; S.blocked = app; return render(); }
+    }
+    S.view = "app"; S.current = app;
+    S.recents = [app, ...S.recents.filter(a => a.pkg !== app.pkg)].slice(0, 6);
+    render();
+  }
+  function goHome() { S.view = "home"; S.page = 0; S.dialog = null; render(); }
+  function toast(msg) { S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = null; render(); }, 2600); }
+
+  // ------------------------------------------------------------------ rendering
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+  const fmtCountdown = ms => { const s = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const screen = document.getElementById("screen");
+  const byLabel = (a, b) => a.label.localeCompare(b.label);
+
+  function statusText() {
+    const u = S.unlock;
+    return u.end !== null ? `Unlocked · <span data-live="cd">${fmtCountdown(u.end - now())}</span> left`
+                          : `${remaining()} of ${u.config.n} unlocks left`;
+  }
+
+  function homeView() {
+    const u = S.unlock, active = u.end !== null;
+    const essentials = S.apps.filter(a => effective(a).cat === "ESS").sort(byLabel);
+    const restricted = S.apps.filter(a => effective(a).cat !== "ESS").sort(byLabel);
+    let ent;
+    if (active) ent = `<div class="muted" style="font-size:13px">Unlocked</div>
+        <div class="countdown" data-live="cd">${fmtCountdown(u.end - now())}</div>
+        <div style="margin-top:10px"><button class="btn quiet" data-act="end">End session now</button></div>`;
+    else if (remaining() > 0) ent = `<div class="muted" style="font-size:14px">Locked · ${remaining()} of ${u.config.n} unlocks left today</div>
+        <div style="margin-top:12px"><button class="btn" data-act="unlock">Unlock for ${u.config.m} minutes</button></div>`;
+    else ent = `<div style="font-size:17px">No unlocks left today.</div><div class="muted" style="font-size:14px">They reset at midnight.</div>`;
+
+    return `
+    <div class="pages" style="transform:translateX(${S.page ? "-50%" : "0"})">
+      <div class="page pad">
+        <div class="clock" data-live="clock"></div>
+        <div class="muted" data-live="date" style="font-size:15px"></div>
+        <div style="margin-top:8px;font-size:13px;color:${active ? "#fff" : "var(--muted)"};cursor:pointer" data-act="page1">${statusText()}</div>
+        ${S.detected ? `<div class="notice" data-act="dismissDetected">New app detected: ${esc(S.detected.label)} → ${esc(describe(S.detected.cls))}</div>` : ""}
+        <div class="applist scroll">${essentials.map(a => `<button class="approw" data-open="${a.pkg}">${esc(a.label)}</button>`).join("")}</div>
+        <div class="bottomrow"><button class="link" data-act="settings">Settings</button><button class="link" data-act="page1">Entertainment →</button></div>
+      </div>
+      <div class="page pad">
+        <div style="font-size:32px;font-weight:200;margin-top:34px">Entertainment</div>
+        <div class="muted" style="font-size:13px;margin-bottom:22px">Opens only with one of your daily unlocks.</div>
+        ${ent}
+        ${u.pending ? `<div class="muted" style="font-size:12px;margin-top:10px">From tomorrow: ${u.pending.n} unlocks × ${u.pending.m} min</div>` : ""}
+        <div class="applist scroll">${restricted.map(a => `<button class="approw ${active ? "" : "dim"}" data-open="${a.pkg}">${esc(a.label)}${effective(a).cat === "UNC" ? "<small>unclassified — whitelist it in Settings if it is essential</small>" : ""}</button>`).join("")}</div>
+        <div style="height:34px"></div>
+      </div>
+    </div>
+    <div class="dots"><i class="${S.page ? "" : "on"}"></i><i class="${S.page ? "on" : ""}"></i></div>`;
+  }
+
+  function appView() {
+    const a = S.current, c = effective(a);
+    const cards = Array.from({ length: 4 }, (_, i) => `<div class="card" style="background:linear-gradient(135deg, ${a.color}, #111 ${70 + i * 8}%)"></div>`).join("");
+    return `<div class="appview">
+      <div class="apphead"><span>${esc(a.label)}</span><span class="badge">${CAT_LABEL[c.cat]}${S.unlock.end !== null && c.cat !== "ESS" ? ` · <span data-live="cd">${fmtCountdown(S.unlock.end - now())}</span>` : ""}</span></div>
+      <div class="feed">${cards}</div>
+    </div>`;
+  }
+
+  function blockView() {
+    const a = S.blocked, c = effective(a), u = S.unlock;
+    return `<div class="fullcol">
+      <div style="font-size:28px;font-weight:300">${esc(a.label)} is locked</div>
+      <div class="muted" style="margin-top:10px;font-size:15px">${remaining() > 0 ? `${remaining()} of ${u.config.n} unlocks left today.` : "No unlocks left today. They reset at midnight."}</div>
+      <div class="muted" style="margin-top:4px;font-size:12px">Reason: ${esc(SOURCES[c.src])}</div>
+      <div style="height:36px"></div>
+      ${remaining() > 0 ? `<button class="btn" data-act="blockUnlock">Unlock for ${u.config.m} minutes</button><div style="height:10px"></div>` : ""}
+      <button class="btn quiet" data-act="home">Go home</button>
+    </div>`;
+  }
+
+  function recentsView() {
+    return `<div class="pad scroll" style="height:100%">
+      <div style="font-size:26px;font-weight:200;margin:30px 0 6px">Recent apps</div>
+      <div class="muted" style="font-size:12px;margin-bottom:14px">Android's own app switcher: a classic way around launcher-only blocking.</div>
+      ${S.recents.length ? S.recents.map(a => `<button class="approw" data-recent="${a.pkg}">${esc(a.label)}<small>${esc(describe(effective(a)))}</small></button>`).join("")
+        : `<div class="muted">No recent apps yet. Open a few apps first.</div>`}
+    </div>`;
+  }
+
+  function settingsView() {
+    const u = S.unlock, target = u.pending || u.config;
+    const d = S.draft || { ...target };
+    const changed = d.n !== target.n || d.m !== target.m;
+    const group = cat => S.apps.filter(a => base(a).cat === cat).sort(byLabel);
+    const sw = (on, attr, disabled) => `<span class="switch ${on ? "on" : ""} ${disabled ? "off-disabled" : ""}" ${disabled ? "" : attr}></span>`;
+    return `<div class="pad scroll" style="height:100%">
+      <div style="display:flex;align-items:center;margin-top:26px"><div style="font-size:30px;font-weight:200;flex:1">Settings</div><button class="link" style="color:#fff" data-act="home">Done</button></div>
+
+      <div class="sect">Daily unlocks</div>
+      <div class="row"><div class="grow t">Unlocks per day</div>
+        <button class="stepper" data-act="n-" ${d.n <= 0 ? "disabled" : ""}>−</button>
+        <div style="width:30px;text-align:center;font-size:20px">${d.n}</div>
+        <button class="stepper" data-act="n+" ${d.n >= 10 ? "disabled" : ""}>+</button></div>
+      <div class="t" style="margin:12px 0 8px">Session length</div>
+      <div class="chips">${[1, 5, 10, 15, 30].map(m => `<button class="chip ${m === d.m ? "on" : ""}" data-min="${m}">${m} min</button>`).join("")}</div>
+      <div class="muted" style="font-size:12px;margin-top:12px;line-height:1.5">Stricter limits apply immediately. Looser limits apply from tomorrow, so they can't be changed in a moment of temptation.</div>
+      ${changed ? `<div style="margin-top:12px"><button class="btn" data-act="save">Save</button></div>` : ""}
+      ${u.pending ? `<div style="font-size:12px;margin-top:8px">Scheduled for tomorrow: ${u.pending.n} × ${u.pending.m} min (today: ${u.config.n} × ${u.config.m} min)</div>` : ""}
+      ${S.budgetMsg ? `<div style="font-size:12px;margin-top:8px">${S.budgetMsg}</div>` : ""}
+
+      <div class="sect">Unclassified apps (${group("UNC").length})</div>
+      <div class="muted" style="font-size:12px">Restricted by default. Whitelist the ones that are genuinely essential to you.</div>
+      ${group("UNC").map(a => `<div class="row"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(describe(effective(a)))}</div></div><span class="s">Essential</span>${sw(S.wl.has(a.pkg), `data-wl="${a.pkg}"`)}</div>`).join("")}
+
+      <div class="sect">Essential (${group("ESS").length})</div>
+      ${group("ESS").map(a => `<div class="row"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(describe(effective(a)))}</div></div><span class="s">Restrict</span>${sw(S.rs.has(a.pkg), `data-rs="${a.pkg}"`)}</div>`).join("")}
+
+      <div class="sect">Entertainment (${group("ENT").length})</div>
+      <div class="muted" style="font-size:12px">Always behind an unlock. These cannot be whitelisted.</div>
+      ${group("ENT").map(a => `<div class="row"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(describe(effective(a)))}</div></div></div>`).join("")}
+
+      <div class="sect">Enforcement log</div>
+      ${S.log.length ? S.log.map(e => `<div class="log ${e.verdict === "BLOCK" ? "block" : ""}">${e.t} ${esc(e.label)} — ${VERDICT_LABEL[e.verdict]} · ${e.strategy}${e.note ? ` · ${esc(e.note)}` : ""}</div>`).join("")
+        : `<div class="muted" style="font-size:12px">Open any app to see detections here.</div>`}
+      <div style="height:40px"></div>
+    </div>`;
+  }
+
+  function overlays() {
+    let html = "";
+    if (S.dialog) {
+      const a = S.dialog.app;
+      html += remaining() <= 0
+        ? `<div class="overlay"><div class="dialog"><h3>${esc(a.label)} is locked</h3><p>You have used all ${S.unlock.config.n} unlocks today. They reset at midnight.</p><div class="actions"><button data-act="closeDialog">OK</button></div></div></div>`
+        : `<div class="overlay"><div class="dialog"><h3>Open ${esc(a.label)}?</h3><p>This uses 1 of your ${remaining()} remaining unlocks. All entertainment apps open for ${S.unlock.config.m} minutes.</p><div class="actions"><button class="muted" data-act="closeDialog">Not now</button><button data-act="dialogUnlock">Use an unlock</button></div></div></div>`;
+    }
+    if (S.notif) html += `<div class="notif" data-act="tapNotif"><b>${esc(S.notif.app.label)}</b><div>${esc(S.notif.text)}</div></div>`;
+    if (S.toast) html += `<div class="toast">${esc(S.toast)}</div>`;
+    return html;
+  }
+
+  function render() {
+    refresh();
+    const view = { home: homeView, app: appView, block: blockView, recents: recentsView, settings: settingsView }[S.view];
+    const scroller = screen.querySelector(".scroll"), keepScroll = scroller ? scroller.scrollTop : 0, prevView = render.lastView;
+    screen.innerHTML = view() + overlays();
+    if (prevView === S.view) { const s = screen.querySelector(".scroll"); if (s) s.scrollTop = keepScroll; }
+    render.lastView = S.view;
+    renderPanel();
+    live();
+  }
+
+  function renderPanel() {
+    document.querySelectorAll("[data-speed]").forEach(b => b.classList.toggle("on", Number(b.dataset.speed) === speed));
+    document.getElementById("installCtl").innerHTML = S.installable.length
+      ? S.installable.map(a => `<button data-install="${a.pkg}">${esc(a.label)}</button>`).join("")
+      : `<span style="font-size:13px;color:#777">All demo apps installed.</span>`;
+  }
+
+  // Cheap per-frame updates (clock, countdowns) without re-rendering the screen.
+  function live() {
+    const t = new Date(now());
+    const hm = t.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+    document.getElementById("sbTime").textContent = hm;
+    screen.querySelectorAll('[data-live="clock"]').forEach(e => e.textContent = hm);
+    screen.querySelectorAll('[data-live="date"]').forEach(e => e.textContent = t.toLocaleDateString([], { weekday:"long", day:"numeric", month:"long" }));
+    if (S.unlock.end !== null) screen.querySelectorAll('[data-live="cd"]').forEach(e => e.textContent = fmtCountdown(S.unlock.end - now()));
+  }
+
+  // ------------------------------------------------------------------ tick: expiry, warnings, midnight
+  let lastKey = "";
+  setInterval(() => {
+    const wasActive = S.unlock.end !== null;
+    const u = refresh();
+    const active = u.end !== null;
+    if (active && !S.warned && u.end - now() <= MIN && u.end - u.start > MIN) { S.warned = true; toast("1 minute left in your unlock"); }
+    if (wasActive && !active && S.view === "app" && effective(S.current).cat !== "ESS") {
+      log(S.current, "BLOCK", "accessibility", "session expired");
+      S.blocked = S.current; S.view = "block";
+    }
+    const key = `${active}|${u.used}|${u.day}|${u.config.n}|${u.config.m}|${S.view}`;
+    if (key !== lastKey) { lastKey = key; render(); } else live();
+  }, 200);
+
+  // ------------------------------------------------------------------ events
+  screen.addEventListener("click", e => {
+    const el = e.target.closest("[data-act],[data-open],[data-recent],[data-wl],[data-rs],[data-min]");
+    if (!el) return;
+    const find = pkg => S.apps.find(a => a.pkg === pkg);
+    if (el.dataset.open) return openApp(find(el.dataset.open), "launcher");
+    if (el.dataset.recent) return openApp(find(el.dataset.recent), "recents");
+    if (el.dataset.wl) { const p = el.dataset.wl; S.wl.has(p) ? S.wl.delete(p) : S.wl.add(p); return render(); }
+    if (el.dataset.rs) { const p = el.dataset.rs; S.rs.has(p) ? S.rs.delete(p) : S.rs.add(p); return render(); }
+    const target = S.unlock.pending || S.unlock.config;
+    if (el.dataset.min) { S.draft = { ...(S.draft || target), m: Number(el.dataset.min) }; S.budgetMsg = null; return render(); }
+    switch (el.dataset.act) {
+      case "page1": S.page = 1; break;
+      case "settings": S.view = "settings"; S.draft = null; S.budgetMsg = null; break;
+      case "home": return goHome();
+      case "unlock": startSession(); break;
+      case "end": endSession(); break;
+      case "dismissDetected": S.detected = null; break;
+      case "closeDialog": S.dialog = null; break;
+      case "dialogUnlock": { const a = S.dialog.app; S.dialog = null; if (startSession() !== "NO_UNLOCKS_LEFT") return openApp(a, "launcher"); break; }
+      case "blockUnlock": { const a = S.blocked; if (startSession() !== "NO_UNLOCKS_LEFT") return openApp(a, "launcher"); break; }
+      case "tapNotif": { const a = S.notif.app; S.notif = null; return openApp(a, "notification"); }
+      case "n-": S.draft = { ...(S.draft || target), n: Math.max(0, (S.draft || target).n - 1) }; S.budgetMsg = null; break;
+      case "n+": S.draft = { ...(S.draft || target), n: Math.min(10, (S.draft || target).n + 1) }; S.budgetMsg = null; break;
+      case "save": {
+        const r = updateConfig(S.draft); S.draft = null;
+        S.budgetMsg = r === "NOW" ? "Saved. Applies now." : r === "TOMORROW" ? "Saved. Applies from tomorrow." : null;
+        break;
+      }
+    }
+    render();
+  });
+
+  // Swipe between the two home screens.
+  let downX = null;
+  screen.addEventListener("pointerdown", e => { downX = e.clientX; });
+  screen.addEventListener("pointerup", e => {
+    if (downX === null || S.view !== "home" || S.dialog) return;
+    const dx = e.clientX - downX; downX = null;
+    if (Math.abs(dx) > 50) { S.page = dx < 0 ? 1 : 0; render(); }
+  });
+
+  document.querySelector(".navbar").addEventListener("click", e => {
+    const b = e.target.closest("[data-nav]"); if (!b) return;
+    S.dialog = null;
+    if (b.dataset.nav === "home") return goHome();
+    if (b.dataset.nav === "recents") { S.view = "recents"; return render(); }
+    if (S.view === "home" && S.page === 1) S.page = 0; else S.view = "home";
+    render();
+  });
+
+  document.querySelector("aside").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.speed) { setSpeed(Number(b.dataset.speed)); return render(); }
+    if (b.dataset.install) {
+      const app = S.installable.find(a => a.pkg === b.dataset.install);
+      S.installable = S.installable.filter(a => a !== app);
+      S.apps.push(app);
+      S.detected = { label: app.label, cls: effective(app) };
+      toast(`Installed ${app.label}`);
+      return render();
+    }
+    const ctl = b.dataset.ctl || "";
+    if (ctl.startsWith("notif:")) {
+      const app = S.apps.find(a => a.pkg === ctl.slice(6));
+      S.notif = { app, text: app.pkg.includes("youtube") ? "Alex shared a video with you" : "Sam mentioned you in a comment" };
+      return render();
+    }
+    if (ctl === "recents") { S.view = "recents"; S.dialog = null; return render(); }
+    if (ctl === "midnight") { jumpToMidnight(); refresh(); toast("It's midnight: unlocks reset"); return render(); }
+    if (ctl === "reset") { simBase = Date.now(); realBase = performance.now(); speed = 1; S = freshState(); return render(); }
+  });
+
+  S = freshState();
+  render();
+})();
+</script>
+</body>
+</html>
