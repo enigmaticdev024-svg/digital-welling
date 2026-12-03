@@ -50,8 +50,10 @@
 
   .fullcol { height:100%; display:flex; flex-direction:column; justify-content:center; padding:0 30px; }
   .appview { height:100%; display:flex; flex-direction:column; }
-  .appview .feed { flex:1; padding:18px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
-  .appview .card { border-radius:14px; height:150px; opacity:.85; flex:none; }
+  .inapp { flex:1; padding:22px 24px 0; display:flex; flex-direction:column; }
+  .inapp p { color:#bbb; font-size:14px; line-height:1.55; margin:10px 0 0; }
+  .inapp p.lead { color:#fff; font-size:24px; font-weight:300; margin-top:14px; }
+  .inapp .countdown { margin-top:6px; }
   .apphead { padding:14px 18px; font-weight:600; font-size:18px; display:flex; justify-content:space-between; align-items:center; }
   .badge { font-size:11px; font-weight:400; padding:3px 8px; border-radius:10px; border:1px solid #444; color:#ccc; }
 
@@ -342,12 +344,27 @@
     <div class="dots"><i class="${S.page ? "" : "on"}"></i><i class="${S.page ? "on" : ""}"></i></div>`;
   }
 
+  // "Inside" a third-party app. Its real content is irrelevant to the prototype, so instead of
+  // faking it, this screen explains what Disconnected decided and why.
   function appView() {
-    const a = S.current, c = effective(a);
-    const cards = Array.from({ length: 4 }, (_, i) => `<div class="card" style="background:linear-gradient(135deg, ${a.color}, #111 ${70 + i * 8}%)"></div>`).join("");
+    const a = S.current, c = effective(a), essential = c.cat === "ESS";
+    const explain = essential
+      ? `<p class="lead">Opened freely.</p>
+         <p>${esc(a.label)} is <b>essential</b>, so it is always available. No unlock was used.</p>`
+      : `<p class="lead">Opened with an unlock.</p>
+         <p>${esc(a.label)} is <b>${CAT_LABEL[c.cat].toLowerCase()}</b>. You can use it until the session ends:</p>
+         <div class="countdown" data-live="cd">${fmtCountdown(S.unlock.end - now())}</div>
+         <p>When the timer reaches 0:00 you are taken out of this app automatically, with a warning 1 minute before. Speed up time in the control panel to see it.</p>`;
     return `<div class="appview">
-      <div class="apphead"><span>${esc(a.label)}</span><span class="badge">${CAT_LABEL[c.cat]}${S.unlock.end !== null && c.cat !== "ESS" ? ` · <span data-live="cd">${fmtCountdown(S.unlock.end - now())}</span>` : ""}</span></div>
-      <div class="feed">${cards}</div>
+      <div class="apphead" style="border-bottom:3px solid ${a.color}"><span>${esc(a.label)}</span><span class="badge">${CAT_LABEL[c.cat]}</span></div>
+      <div class="inapp">
+        <div class="muted" style="font-size:11px;letter-spacing:.12em;text-transform:uppercase">Simulated app screen</div>
+        ${explain}
+        <p class="muted" style="font-size:12px">Why: ${esc(SOURCES[c.src])}</p>
+        <div style="flex:1"></div>
+        <button class="btn quiet" data-act="home">Back to home screen</button>
+        <div style="height:18px"></div>
+      </div>
     </div>`;
   }
 
